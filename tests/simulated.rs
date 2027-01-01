@@ -122,6 +122,7 @@ impl Sim {
             ("remove", ""),
             ("config", ""),
             ("current_link_speed", "8.0 GT/s PCIe"),
+            ("max_link_speed", "16.0 GT/s PCIe"),
             ("max_link_width", "16"),
             ("resource1_resize", ""),
         ] {
@@ -654,6 +655,7 @@ fn blocking_protects_the_files_that_wake_the_gpu() {
     let protected = [
         format!("{gpu}/config"),
         format!("{gpu}/current_link_speed"),
+        format!("{gpu}/max_link_speed"),
         format!("{gpu}/max_link_width"),
         format!("{gpu}/resource1_resize"),
         format!("{audio}/config"),

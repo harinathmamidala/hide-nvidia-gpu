@@ -116,10 +116,12 @@ pub fn empty_bridges(sys: &dyn Sys) -> Vec<Bdf> {
 /// other files, which do not wake it.
 pub fn waking_files(sys: &dyn Sys, gpu: &Bdf) -> Vec<String> {
     // Every attribute for which the kernel's pci-sysfs.c powers the device up.
-    const WAKING: [&str; 7] = [
+    // (Which ones do depends on the version: max_link_speed only on some before 6.12.)
+    const WAKING: [&str; 8] = [
         "config",
         "current_link_speed",
         "current_link_width",
+        "max_link_speed",
         "max_link_width",
         "serial_number",
         "secondary_bus_number",

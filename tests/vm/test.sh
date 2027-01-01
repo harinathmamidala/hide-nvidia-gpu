@@ -34,7 +34,7 @@ name_waking_files() {
     done
 }
 state_is() { [ "$(hidedgpu --json | sed 's/.*"class":"\([a-z]*\)".*/\1/')" = "$1" ]; }
-modes() { stat -Lc '%a %n' $SYS/{config,current_link_speed,current_link_width,max_link_width} \
+modes() { stat -Lc '%a %n' $SYS/{config,current_link_speed,current_link_width,max_link_speed,max_link_width} \
     /sys/bus/pci/devices/10000:00:01.0/{config,secondary_bus_number} /proc/bus/pci/10000:01/00.0; }
 render() { echo /dev/dri/$(ls $SYS/drm | grep render); }
 finish() { echo "$passed passed, $failed failed"; [ $failed = 0 ]; exit; }
