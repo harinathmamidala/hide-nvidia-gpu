@@ -1,0 +1,107 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths-ignore: ['**.md', 'docs/**']
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      distros:
+        description: JSON list of distributions to test, or []
+        default: ''
+      desktops:
+        description: JSON list of {"distro", "desktop"} to test, or []
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Unit tests and lints
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup update stable --no-self-update && rustup default stable && rustup component add clippy
+      - run: cargo test --locked
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo build --locked --no-default-features
+      - run: shellcheck install.sh uninstall.sh packaging/*.sh tests/vm/run.sh
+
+  build:
+    name: Build on ${{ matrix.image }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The commands from the README.
+          - { image: 'archlinux:latest', install: 'pacman -Syu --noconfirm --needed rust polkit' }
+          - { image: 'fedora:latest', install: 'dnf -y install cargo gcc polkit' }
+          - { image: 'opensuse/tumbleweed:latest', install: 'zypper -n install cargo gcc polkit' }
+          - { image: 'debian:13', install: 'apt-get update && apt-get install -y build-essential rustup pkexec && rustup default stable' }
+          - { image: 'ubuntu:24.04', install: 'apt-get update && apt-get install -y build-essential rustup pkexec && rustup default stable' }
+    container: ${{ matrix.image }}
+    steps:
+      - run: command -v tar gzip || zypper -n install tar gzip
+      - uses: actions/checkout@v4
+      - run: ${{ matrix.install }}
+      - run: cargo build --release --locked && cargo test --locked
+      - run: ./install.sh && hidedgpu --version && ./uninstall.sh
+
+  archive:
+    name: Static release archive
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup update stable --no-self-update && rustup default stable && rustup target add x86_64-unknown-linux-musl
+      - run: packaging/make-archive.sh
+      - run: file dist/*/bin/* && ! ldd dist/*/bin/hidedgpu
+      - uses: actions/upload-artifact@v4
+        with: { name: archive, path: 'dist/*.tar.gz*' }
+
+  distribution:
+    name: ${{ matrix.distro }}
+    needs: archive
+    if: inputs.distros != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        distro: ${{ fromJSON(inputs.distros || '["arch", "debian-12", "debian-13", "fedora-43", "fedora-44", "opensuse-leap-16", "opensuse-tumbleweed", "ubuntu-22.04", "ubuntu-24.04", "ubuntu-26.04"]') }}
+    steps: &vm
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: archive, path: dist }
+      - name: Prepare virtualization
+        run: |
+          sudo chmod 666 /dev/kvm
+          sudo apt-get update -q
+          sudo apt-get install -qy --no-install-recommends qemu-system-x86 qemu-system-gui qemu-utils cloud-image-utils
+      - run: tests/vm/run.sh dist/*.tar.gz ${{ matrix.distro || matrix.on.distro }} ${{ matrix.on.desktop }}
+      - if: always()
+        run: cat vm-results/*/results.txt >>"$GITHUB_STEP_SUMMARY" || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: results-${{ matrix.distro || matrix.on.distro }}${{ matrix.on.desktop && format('-{0}', matrix.on.desktop) }}
+          path: vm-results
+
+  desktop:
+    name: ${{ matrix.on.desktop }} on ${{ matrix.on.distro }}
+    needs: archive
+    if: inputs.desktops != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        on: ${{ fromJSON(inputs.desktops || '[{"distro":"fedora-44","desktop":"gnome"},{"distro":"ubuntu-24.04","desktop":"gnome"},{"distro":"arch","desktop":"kde"},{"distro":"debian-13","desktop":"kde"},{"distro":"debian-13","desktop":"xfce"},{"distro":"debian-13","desktop":"cinnamon"},{"distro":"debian-13","desktop":"mate"},{"distro":"debian-13","desktop":"lxqt"},{"distro":"fedora-44","desktop":"cosmic"},{"distro":"fedora-44","desktop":"sway"}]') }}
+    steps: *vm

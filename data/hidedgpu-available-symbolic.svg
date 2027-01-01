@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+  <style type="text/css" id="current-color-scheme">.ColorScheme-Text{color:#232629}</style>
+  <g class="ColorScheme-Text" fill="currentColor">
+    <path d="M1 2h1.500v12H1z"/>
+    <path fill-rule="evenodd" d="M3.500 4h11.500v7H3.500zM9.250 5.250a2.250 2.250 0 1 0 0 4.500 2.250 2.250 0 1 0 0-4.500z"/>
+    <path d="M9.250 6.500a1 1 0 1 0 0 2 1 1 0 1 0 0-2zM5 12h6v1.500H5z"/>
+  </g>
+</svg>

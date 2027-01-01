@@ -1,0 +1,16 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Category": "System Information",
+        "Description": "Shows whether the NVIDIA GPU is available, and hides or restores it",
+        "EnabledByDefault": true,
+        "Icon": "hidedgpu-available-symbolic",
+        "Id": "io.github.hidedgpu",
+        "License": "MIT",
+        "Name": "NVIDIA GPU Visibility",
+        "Version": "0.1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-NotificationArea": "true",
+    "X-Plasma-NotificationAreaCategory": "Hardware"
+}

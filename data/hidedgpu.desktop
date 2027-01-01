@@ -1,0 +1,19 @@
+[Desktop Entry]
+Type=Application
+Name=NVIDIA GPU Visibility
+Comment=Hide the NVIDIA GPU from the system, or bring it back
+Exec=hidedgpu tray
+Icon=hidedgpu-available-symbolic
+Categories=Settings;HardwareSettings;
+Keywords=nvidia;gpu;dgpu;optimus;battery;power;
+Terminal=false
+StartupNotify=false
+Actions=hide;restore;
+
+[Desktop Action hide]
+Name=Hide GPU
+Exec=hidedgpu hide --notify
+
+[Desktop Action restore]
+Name=Restore GPU
+Exec=hidedgpu restore --notify

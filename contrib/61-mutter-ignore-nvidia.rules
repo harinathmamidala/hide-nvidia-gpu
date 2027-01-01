@@ -1,0 +1,6 @@
+# Only for "hidedgpu hide --remove", on GNOME. Install as root, then reboot:
+#   install -m 644 contrib/61-mutter-ignore-nvidia.rules /etc/udev/rules.d/
+#
+# GNOME Shell leaves the NVIDIA GPU alone. Programs can still render on it, but
+# monitors on ports that are wired to the NVIDIA GPU stay dark.
+SUBSYSTEM=="drm", KERNEL=="card[0-9]*", DRIVERS=="nvidia", TAG+="mutter-device-ignore"
