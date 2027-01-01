@@ -299,10 +299,10 @@ fn describe(h: &Holder) -> String {
         _ if !h.pinned() => "",
         "kwin_wayland" => {
             " KWin loads NVIDIA's OpenGL and Vulkan drivers and cannot unload them. Set it up once to \
-             use only Mesa: see \"KDE Plasma\" in the README."
+             use only Mesa: see \"KDE Plasma\" in docs/remove.md."
         }
-        "gnome-shell" => " Tell GNOME Shell to ignore this GPU: see \"GNOME\" in the README.",
-        "Xorg" => " Xorg cannot release a GPU while it runs: see \"X11 sessions\" in the README.",
+        "gnome-shell" => " Tell GNOME Shell to ignore this GPU: see \"GNOME\" in docs/remove.md.",
+        "Xorg" => " Xorg cannot release a GPU while it runs: see \"X11 sessions\" in docs/remove.md.",
         "nvidia-powerd" => " Run: systemctl stop nvidia-powerd",
         "nvidia-persiste" => " Run: systemctl stop nvidia-persistenced",
         _ => " Close it first.",

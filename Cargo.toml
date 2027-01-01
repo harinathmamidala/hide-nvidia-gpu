@@ -3,8 +3,9 @@ name = "hidedgpu"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.89"
-description = "Hide an NVIDIA dGPU from Linux, and bring it back, without rebooting or unloading modules"
+description = "Hide an NVIDIA laptop GPU from applications, and bring it back, without rebooting"
 license = "MIT"
+repository = "https://github.com/harinathmamidala/hide-nvidia-gpu"
 
 [lib]
 name = "hidedgpu"

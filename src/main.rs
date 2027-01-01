@@ -34,7 +34,7 @@ Options:
   --force             For hide and toggle: hide the GPU even if programs use it;
                       they keep it until they exit
   --remove            For check, hide and toggle: take the GPU off the PCI bus, so
-                      that the desktop cannot use it either; see the README
+                      that the desktop cannot use it either; see docs/remove.md
   --device <ADDRESS>  For check, hide and toggle: which GPU, as 0000:01:00.0
   --notify            For hide, restore and toggle: show a desktop notification
   --json              For status: one JSON object, also suitable for Waybar
@@ -79,7 +79,7 @@ pub fn next_verb(v: Visibility) -> &'static str {
 pub fn run_helper(verb: &str, options: &[String], show_progress: bool) -> Outcome {
     let fail = |message: String| Outcome { code: 1, message };
     if !Path::new(HELPER).exists() {
-        return fail(format!("{HELPER} is missing. Install hidedgpu first; see the README."));
+        return fail(format!("{HELPER} is missing. Install hidedgpu first: {}", env!("CARGO_PKG_REPOSITORY")));
     }
     let is_root = std::fs::metadata("/proc/self").is_ok_and(|m| m.uid() == 0);
     let mut command = if is_root { Command::new(HELPER) } else { Command::new("pkexec") };

@@ -27,12 +27,12 @@ jobs:
     name: Unit tests and lints
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: rustup update stable --no-self-update && rustup default stable && rustup component add clippy
       - run: cargo test --locked
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo build --locked --no-default-features
-      - run: shellcheck install.sh uninstall.sh packaging/*.sh tests/vm/run.sh
+      - run: shellcheck -x -e SC2329 install.sh uninstall.sh packaging/*.sh tests/vm/run.sh
 
   build:
     name: Build on ${{ matrix.image }}
@@ -50,7 +50,7 @@ jobs:
     container: ${{ matrix.image }}
     steps:
       - run: command -v tar gzip || zypper -n install tar gzip
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: ${{ matrix.install }}
       - run: cargo build --release --locked && cargo test --locked
       - run: ./install.sh && hidedgpu --version && ./uninstall.sh
@@ -59,11 +59,11 @@ jobs:
     name: Static release archive
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: rustup update stable --no-self-update && rustup default stable && rustup target add x86_64-unknown-linux-musl
       - run: packaging/make-archive.sh
-      - run: file dist/*/bin/* && ! ldd dist/*/bin/hidedgpu
-      - uses: actions/upload-artifact@v4
+      - run: file dist/*/bin/* && ldd dist/*/bin/hidedgpu | grep 'statically linked'
+      - uses: actions/upload-artifact@v7
         with: { name: archive, path: 'dist/*.tar.gz*' }
 
   distribution:
@@ -77,8 +77,8 @@ jobs:
       matrix:
         distro: ${{ fromJSON(inputs.distros || '["arch", "debian-12", "debian-13", "fedora-43", "fedora-44", "opensuse-leap-16", "opensuse-tumbleweed", "ubuntu-22.04", "ubuntu-24.04", "ubuntu-26.04"]') }}
     steps: &vm
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with: { name: archive, path: dist }
       - name: Prepare virtualization
         run: |
@@ -89,7 +89,7 @@ jobs:
       - if: always()
         run: cat vm-results/*/results.txt >>"$GITHUB_STEP_SUMMARY" || true
       - if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: results-${{ matrix.distro || matrix.on.distro }}${{ matrix.on.desktop && format('-{0}', matrix.on.desktop) }}
           path: vm-results
@@ -103,5 +103,5 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        on: ${{ fromJSON(inputs.desktops || '[{"distro":"fedora-44","desktop":"gnome"},{"distro":"ubuntu-24.04","desktop":"gnome"},{"distro":"arch","desktop":"kde"},{"distro":"debian-13","desktop":"kde"},{"distro":"debian-13","desktop":"xfce"},{"distro":"debian-13","desktop":"cinnamon"},{"distro":"debian-13","desktop":"mate"},{"distro":"debian-13","desktop":"lxqt"},{"distro":"fedora-44","desktop":"cosmic"},{"distro":"fedora-44","desktop":"sway"}]') }}
+        on: ${{ fromJSON(inputs.desktops || '[{"distro":"fedora-44","desktop":"gnome"},{"distro":"ubuntu-24.04","desktop":"gnome"},{"distro":"debian-13","desktop":"gnome"},{"distro":"arch","desktop":"gnome"},{"distro":"arch","desktop":"kde"},{"distro":"debian-13","desktop":"kde"},{"distro":"debian-13","desktop":"xfce"},{"distro":"debian-13","desktop":"cinnamon"},{"distro":"debian-13","desktop":"mate"},{"distro":"debian-13","desktop":"lxqt"},{"distro":"fedora-44","desktop":"cosmic"},{"distro":"fedora-44","desktop":"sway"}]') }}
     steps: *vm

@@ -101,6 +101,7 @@ if [ -z "$desktop" ]; then
     guest 'bash vm/test.sh after-reboot' 2>&1 | tee -a "$out/results.txt" || result=1
 else
     restart_guest
+    # shellcheck source=tests/vm/desktop.sh
     . "$here/desktop.sh"
     test_desktop 2>&1 | tee "$out/results.txt" || result=1
 fi

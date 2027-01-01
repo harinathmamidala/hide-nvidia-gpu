@@ -2,6 +2,7 @@
     "uuid": "hidedgpu@hidedgpu.github.io",
     "name": "NVIDIA GPU Visibility",
     "description": "Shows whether the NVIDIA GPU is available, and hides or restores it. Needs the hidedgpu command.",
-    "shell-version": ["45", "46", "47", "48", "49", "50", "51"],
+    "shell-version": ["46", "47", "48", "49", "50", "51"],
+    "url": "https://github.com/harinathmamidala/hide-nvidia-gpu",
     "version-name": "0.1.0"
 }
