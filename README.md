@@ -122,6 +122,7 @@ Add `"custom/gpu"` to a module list in `~/.config/waybar/config`, and this modul
 "custom/gpu": {
     "exec": "hidedgpu status --json",
     "return-type": "json",
+    "format": "GPU {alt}",
     "interval": 5,
     "on-click": "hidedgpu toggle --notify"
 }

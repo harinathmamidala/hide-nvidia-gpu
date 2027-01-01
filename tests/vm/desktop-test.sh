@@ -90,7 +90,7 @@ setup)
         mkdir -p ~/.config/waybar
         cat >~/.config/waybar/config <<'EOF'
 { "layer": "top", "modules-left": ["clock"], "modules-right": ["custom/gpu", "tray"],
-  "custom/gpu": { "exec": "hidedgpu status --json", "return-type": "json", "interval": 2, "on-click": "hidedgpu toggle --notify" } }
+  "custom/gpu": { "exec": "hidedgpu status --json", "return-type": "json", "format": "GPU {alt}", "interval": 2, "on-click": "hidedgpu toggle --notify" } }
 EOF
         for v in $(systemctl --user show-environment | grep -E '^(WAYLAND_DISPLAY|SWAYSOCK)='); do export "$v"; done
         export WAYLAND_DISPLAY=${WAYLAND_DISPLAY:-wayland-1}

@@ -147,6 +147,8 @@ fn show_status(format: &str) -> String {
         "--json" => {
             let fields = [
                 ("class", s.visibility.id()),
+                // Waybar can show this instead of the long text.
+                ("alt", s.visibility.id()),
                 ("text", &headline(&s)),
                 ("tooltip", &tooltip),
                 ("model", &s.model),
