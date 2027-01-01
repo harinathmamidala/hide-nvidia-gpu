@@ -20,8 +20,16 @@ ubuntu | debian)
     lxqt) more='lxqt-core lightdm openbox xserver-xorg lxqt-policykit' ;;
     '') more= ;;
     esac
-    apt-get install -qy -o Dpkg::Options::=--force-confnew $base
-    [ -z "$more" ] || apt-get install -qy -o Dpkg::Options::=--force-confnew $more
+    # These would run after the clock jumps, and hold up a shutdown.
+    systemctl disable --now unattended-upgrades.service apt-daily.timer apt-daily-upgrade.timer || true
+    for packages in "$base" "$more"; do
+        # Downloads from a busy mirror fail now and then.
+        for attempt in 1 2 3 4; do
+            apt-get install -qy -o Dpkg::Options::=--force-confnew $packages && break
+            [ $attempt -lt 4 ] || exit 1
+            sleep 15
+        done
+    done
     ;;
 fedora)
     base='kernel kernel-modules kernel-devel gcc make pciutils polkit tar'
@@ -96,7 +104,7 @@ cosmic | sway | hyprland)
     sway) start=sway ;;
     hyprland) start='uwsm start hyprland.desktop' ;;
     esac
-    printf '[terminal]\nvt = 1\n[default_session]\ncommand = "agreety --cmd /bin/sh"\n[initial_session]\ncommand = "%s"\nuser = "tester"\n' "$start" |
+    printf '[terminal]\nvt = 1\n[default_session]\ncommand = "agreety --cmd /bin/sh"\nuser = "tester"\n[initial_session]\ncommand = "%s"\nuser = "tester"\n' "$start" |
         auto /etc/greetd/config.toml
     systemctl disable cosmic-greeter 2>/dev/null || true
     systemctl enable --force greetd

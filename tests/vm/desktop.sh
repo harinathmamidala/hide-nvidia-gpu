@@ -14,6 +14,9 @@ use_plasma_applet() {
     screen click "$1" "$2"; sleep 4
     shot popup-in-use
     phase expect available 'the applet does not hide a GPU that is in use'
+    screen click "$3" "$4"; sleep 14
+    phase expect hidden 'clicking "Hide Anyway" hides it'
+    guest 'hidedgpu restore'
     phase demo-stop
     reopen
     screen click "$1" "$2"; sleep 14
@@ -58,7 +61,7 @@ test_desktop() {
     sleep 4
     shot available
     case $distro-$desktop in
-    arch-kde) use_plasma_applet 885 418 ;;
+    arch-kde) use_plasma_applet 885 418 965 462 ;;
     arch-gnome) use_gnome_toggle 978 230 ;;
     esac
     phase tray-start

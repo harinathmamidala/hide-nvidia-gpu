@@ -13,6 +13,14 @@ refuses() { local what=$1; shift; if "$@" >/tmp/out 2>&1; then bad "$what"; else
 code() { local what=$1 want=$2; shift 2; "$@" >/tmp/out 2>&1; local got=$?; if [ $got = "$want" ]; then ok "$what"; else bad "$what: exit $got instead of $want: $(tail -4 /tmp/out | tr '\n' ' ')"; fi; }
 opens() { sh -c ": <>$1"; }
 denied() { sh -c ": <>$1" 2>&1 | grep -q 'not permitted'; }
+asleep() { for _ in $(seq 50); do [ "$(cat $SYS/power_state)" = D3cold ] && return; sleep 0.2; done; return 1; }
+awake_ms() { cat $SYS/power/runtime_active_time; }
+# Reads whatever this user may read about the GPU, its audio and its port.
+read_everything() {
+    find $SYS/ ${SYS%0}1/ /sys/bus/pci/devices/10000:00:01.0/ /proc/driver/nvidia -type f -readable \
+        -not -path '*/10000:01:*/10000:01:*' -exec timeout 5 head -c 256 {} + >/dev/null 2>&1
+    lspci -vvv >/dev/null 2>&1
+}
 state_is() { [ "$(hidedgpu --json | sed 's/.*"class":"\([a-z]*\)".*/\1/')" = "$1" ]; }
 modes() { stat -Lc '%a %n' $SYS/{config,current_link_speed,current_link_width,max_link_width} \
     /sys/bus/pci/devices/10000:00:01.0/{config,secondary_bus_number} /proc/bus/pci/10000:01/00.0; }
@@ -65,7 +73,21 @@ other=$(for d in /dev/dri/renderD*; do [ $d = $(render) ] || echo $d; done | hea
 refuses 'applications cannot read files that wake the GPU' cat $SYS/config
 refuses 'nor the older interface to them' cat /proc/bus/pci/10000:01/00.0
 check 'root can' sudo cat $SYS/config
-check 'lspci still lists the GPU' sh -c 'lspci -D 2>/dev/null | grep -qi "10000:01:00.0.*nvidia"'
+if [ "$VERSION_ID" = 22.04 ]; then
+    # Its lspci leaves out devices whose configuration it cannot read.
+    check 'lspci still lists the other devices' sh -c 'lspci 2>/dev/null | grep -qi virtio'
+else
+    check 'lspci still lists the GPU' sh -c 'lspci -D 2>/dev/null | grep -qi "10000:01:00.0.*nvidia"'
+fi
+if [ -e $SYS/power_state ]; then
+    check 'the GPU falls asleep' asleep
+    awake=$(awake_ms)
+    read_everything
+    sleep 0.5
+    check 'reading everything about it does not wake it' [ "$(awake_ms)" = "$awake" ]
+    sudo head -c 64 $SYS/config >/dev/null
+    check '(which this test would notice)' [ "$(awake_ms)" != "$awake" ]
+fi
 code 'hiding it again is harmless' 0 hidedgpu hide
 sudo systemctl daemon-reload && sudo systemctl daemon-reexec && systemctl --user daemon-reload
 check 'it stays hidden when systemd reloads' denied /dev/nvidia0

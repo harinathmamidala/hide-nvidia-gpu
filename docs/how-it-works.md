@@ -8,8 +8,8 @@ This page is about plain `hidedgpu hide`. The stricter `hide --remove` has
 `hide` attaches a small filter to the cgroup `/user.slice`, which contains
 everything that users run. The kernel consults it whenever a process opens a device
 node, and it answers "not permitted" for the GPU's nodes: `/dev/nvidia*`, and its
-own `/dev/dri` and `/dev/i2c` entries. The compositor's cgroup is exempt. systemd's
-`DeviceAllow=` and container device rules use the same kernel feature.
+own `/dev/dri` and `/dev/i2c` entries. systemd's `DeviceAllow=` and container device
+rules use the same kernel feature.
 
 - The filter needs no running process. It stays until `restore` detaches it or the
   computer restarts.
@@ -26,6 +26,19 @@ HDMI audio, also those of the PCIe port above it. While the GPU is hidden, `hide
 these readable only by root, and `restore` puts the original permissions back. Tools
 then leave out such details as the link speed, and `lspci` prints "Cannot open" for
 them. Programs that run as root, such as `sudo lspci`, can still wake the GPU.
+
+## What about the desktop itself?
+
+The desktop may keep the GPU open. That does not stop a GPU with fine-grained power
+management from sleeping, and taking it away could crash the session.
+
+| Desktop | While the GPU is hidden |
+|---|---|
+| KWin and GNOME Shell | Exempt from the filter, because they run in a systemd service of their own |
+| Xorg, started by a login manager (Xfce, Cinnamon, MATE, LXQt...) | Not affected, because it runs as a system service |
+| Sway, Hyprland, COSMIC and others that share a session with their applications | Keep what they have open, but cannot open the GPU again until it is restored |
+
+If you log in while the GPU is hidden, the new session works, but without the NVIDIA GPU.
 
 ## Restoring
 

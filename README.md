@@ -23,7 +23,9 @@ NVIDIA GeForce GTX 1650 is available again.
 - **It checks the result** and never reports a success that did not happen.
 - **It is always reversible.** `hidedgpu restore` or a reboot brings the GPU back.
 
-<!-- SCREENSHOTS -->
+| Available | In use | Hidden |
+|:---:|:---:|:---:|
+| <img src="docs/images/plasma-available.png" width="270" alt="Plasma applet: the GPU is available, with a button to hide it"> | <img src="docs/images/plasma-in-use.png" width="270" alt="Plasma applet: a program is using the GPU, with a button to hide it anyway"> | <img src="docs/images/plasma-hidden.png" width="270" alt="Plasma applet: the GPU is hidden, with a button to restore it"> |
 
 ## Install
 
@@ -77,7 +79,63 @@ PREFIX=/usr DESTDIR=/path/to/package ./install.sh
 
 ## Tray icon
 
-<!-- TRAY -->
+The icon shows whether the GPU is available or hidden. Clicking it lets you change that.
+
+### KDE Plasma 6
+
+The applet appears in the system tray by itself. If it does not, log out and back in.
+To always show it, right-click the tray's arrow, choose *Configure System Tray*, then
+*Entries*, and set *NVIDIA GPU Visibility* to *Always shown*.
+
+### GNOME 46 and later
+
+Log out and back in after installing, then turn the extension on:
+
+```sh
+gnome-extensions enable hidedgpu@hidedgpu.github.io
+```
+
+It adds a button to Quick Settings, and an icon to the top bar:
+
+| Available | Hidden |
+|:---:|:---:|
+| <img src="docs/images/gnome-available.png" width="400" alt="GNOME Quick Settings with the NVIDIA GPU button turned on"> | <img src="docs/images/gnome-hidden.png" width="400" alt="GNOME Quick Settings with the NVIDIA GPU button turned off"> |
+
+If programs are using the GPU, it asks first:
+
+<img src="docs/images/gnome-in-use.png" width="480" alt="GNOME notification that names the program using the GPU, with the button Hide Anyway">
+
+### Xfce
+
+Add the panel item *Generic Monitor* and set its command to `hidedgpu status --genmon`.
+Turn off the label. Clicking the icon hides or restores the GPU.
+
+| Available | Hidden |
+|:---:|:---:|
+| <img src="docs/images/xfce-available.png" width="330" alt="Xfce panel with the icon for an available GPU"> | <img src="docs/images/xfce-hidden.png" width="330" alt="Xfce panel with the icon for a hidden GPU"> |
+
+### Sway, Hyprland and others with Waybar
+
+Add `"custom/gpu"` to a module list in `~/.config/waybar/config`, and this module:
+
+```json
+"custom/gpu": {
+    "exec": "hidedgpu status --json",
+    "return-type": "json",
+    "interval": 5,
+    "on-click": "hidedgpu toggle --notify"
+}
+```
+
+### Cinnamon, LXQt, MATE, COSMIC and others
+
+Start **NVIDIA GPU Visibility** from the application menu. It shows a tray icon until
+you have used it once, or for a minute. Right-click the menu entry to hide or restore the
+GPU directly.
+
+It does not stay, because on Linux an ordinary tray icon only exists while its program
+runs, and hidedgpu never leaves a program running. A keyboard shortcut for
+`hidedgpu toggle --notify` works everywhere.
 
 ## Command line
 

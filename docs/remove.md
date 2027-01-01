@@ -1,9 +1,9 @@
 # Taking the GPU off the PCI bus: `hide --remove`
 
-Most people do not need this. This makes the GPU disappear completely, also from `lspci` and from the desktop. Use
-it if your GPU cannot sleep while the desktop has it open (`hide` tells you), or if
-your system has no systemd. It is stricter and riskier, and may need the setup
-below.
+Most people do not need this. It makes the GPU disappear completely, also from `lspci`
+and from the desktop. Use it if your GPU cannot sleep while the desktop has it open
+(`hide` tells you), or if your system has no systemd. It is stricter and riskier, may
+need the setup below, and has [not been tested on real hardware yet](testing.md).
 
 It removes every function of the card through
 `/sys/bus/pci/devices/<address>/remove`. `restore` wakes the PCIe port, waits for the

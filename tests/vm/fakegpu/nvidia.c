@@ -5,12 +5,14 @@
  * An imitation NVIDIA GPU for virtual machines: a virtual PCI bus with a PCIe
  * port, and behind it a display and an audio function with NVIDIA's IDs. A
  * driver called "nvidia" provides the same device nodes and /proc files as the
- * real one. It lets hidedgpu run completely, as root, on real kernels.
+ * real one. It falls asleep (D3cold) when unused, and the kernel wakes it for
+ * the same reasons. It lets hidedgpu run completely, as root, on real kernels.
  */
 #include <linux/delay.h>
 #include <linux/fs.h>
 #include <linux/module.h>
 #include <linux/pci.h>
+#include <linux/pm_runtime.h>
 #include <linux/proc_fs.h>
 #include <linux/seq_file.h>
 #include <linux/version.h>
@@ -107,7 +109,21 @@ static struct pci_ops config_ops = { .read = config_read, .write = config_write 
 
 /* ------------------------------------------------------------- the driver */
 
-static int node_open(struct inode *inode, struct file *file) { return 0; }
+static struct pci_dev *gpu;
+
+/* Opening a node starts the GPU, as with the real driver. */
+static int node_open(struct inode *inode, struct file *file)
+{
+	struct pci_dev *pdev = pci_dev_get(READ_ONCE(gpu));
+
+	if (pdev) {
+		pm_runtime_get_sync(&pdev->dev);
+		pm_runtime_mark_last_busy(&pdev->dev);
+		pm_runtime_put_autosuspend(&pdev->dev);
+		pci_dev_put(pdev);
+	}
+	return 0;
+}
 static const struct file_operations node_fops = { .owner = THIS_MODULE, .open = node_open };
 
 static const struct file_operations drm_fops = {
@@ -147,6 +163,18 @@ static int power_show(struct seq_file *m, void *v)
 	return 0;
 }
 
+static int fall_asleep(struct device *dev)
+{
+	struct pci_dev *pdev = to_pci_dev(dev);
+
+	pci_save_state(pdev);
+	pdev->current_state = PCI_D3cold;
+	return 0;
+}
+
+static int get_up(struct device *dev) { return 0; }
+static const struct dev_pm_ops power = { SET_RUNTIME_PM_OPS(fall_asleep, get_up, NULL) };
+
 static int probe(struct pci_dev *pdev, const struct pci_device_id *id)
 {
 	struct drm_device *dev = drm_dev_alloc(&drm, &pdev->dev);
@@ -164,6 +192,13 @@ static int probe(struct pci_dev *pdev, const struct pci_device_id *id)
 	dir = proc_mkdir(pci_name(pdev), proc_gpus);
 	proc_create_single("information", 0444, dir, information_show);
 	proc_create_single("power", 0444, dir, power_show);
+
+	WRITE_ONCE(gpu, pdev);
+	pm_runtime_set_autosuspend_delay(&pdev->dev, 1000);
+	pm_runtime_use_autosuspend(&pdev->dev);
+	pm_runtime_allow(&pdev->dev);
+	pm_runtime_mark_last_busy(&pdev->dev);
+	pm_runtime_put_autosuspend(&pdev->dev);
 	return 0;
 }
 
@@ -171,13 +206,23 @@ static void remove(struct pci_dev *pdev)
 {
 	struct drm_device *dev = pci_get_drvdata(pdev);
 
+	WRITE_ONCE(gpu, NULL);
+	pm_runtime_get_sync(&pdev->dev);
+	pm_runtime_forbid(&pdev->dev);
+	pm_runtime_dont_use_autosuspend(&pdev->dev);
 	remove_proc_subtree(pci_name(pdev), proc_gpus);
 	drm_dev_unplug(dev);
 	drm_dev_put(dev);
 }
 
 static const struct pci_device_id ids[] = { { PCI_DEVICE(PCI_VENDOR_ID_NVIDIA, 0x28e0) }, {} };
-static struct pci_driver driver = { .name = "nvidia", .id_table = ids, .probe = probe, .remove = remove };
+static struct pci_driver driver = {
+	.name = "nvidia",
+	.id_table = ids,
+	.probe = probe,
+	.remove = remove,
+	.driver.pm = pm_ptr(&power),
+};
 
 /* ---------------------------------------------------------------- the bus */
 
