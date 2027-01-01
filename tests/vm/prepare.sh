@@ -12,7 +12,7 @@ ubuntu | debian)
     if [ "$ID" = ubuntu ]; then base="$base linux-generic"; else base="$base linux-image-amd64 linux-headers-amd64 dbus-user-session"; fi
     if apt-cache show pkexec >/dev/null 2>&1; then base="$base pkexec"; else base="$base policykit-1"; fi
     case $desktop in
-    gnome) if [ "$ID" = ubuntu ]; then more=ubuntu-desktop-minimal; else more='gdm3 gnome-session gnome-shell-extension-prefs gnome-backgrounds'; fi ;;
+    gnome) if [ "$ID" = ubuntu ]; then more='gdm3 gnome-shell ubuntu-session gnome-terminal gnome-shell-extension-appindicator xwayland ubuntu-wallpapers'; recommends=--no-install-recommends; else more='gdm3 gnome-session gnome-shell-extension-prefs gnome-backgrounds'; fi ;;
     kde) more='kde-plasma-desktop sddm' ;;
     xfce) more='xfce4 lightdm xfce4-genmon-plugin xserver-xorg mate-polkit' ;;
     cinnamon) more='cinnamon-core lightdm xserver-xorg' ;;
@@ -25,7 +25,7 @@ ubuntu | debian)
     for packages in "$base" "$more"; do
         # Downloads from a busy mirror fail now and then.
         for attempt in 1 2 3 4; do
-            apt-get install -qy -o Dpkg::Options::=--force-confnew $packages && break
+            apt-get install -qy ${recommends:-} -o Dpkg::Options::=--force-confnew $packages && break
             [ $attempt -lt 4 ] || exit 1
             sleep 15
         done

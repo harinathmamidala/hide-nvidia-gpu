@@ -15,14 +15,17 @@ cover failures at every step, rollback, lost records and crash recovery.
 
 Test servers have no NVIDIA card. So [`tests/vm/fakegpu`](../tests/vm/fakegpu) contains a
 small kernel module that imitates one: a PCIe port with a GPU and its HDMI audio behind
-it, and a driver that is called `nvidia` and provides the same device nodes. For
-everything that hidedgpu does, the kernel, systemd, polkit and the desktops are real.
+it, and a driver that is called `nvidia` and provides the same device nodes. It falls
+asleep when unused, and the kernel wakes it for the same reasons as a real one.
+Everything else is real: the kernel, systemd, polkit and the desktops.
 
 [`tests/vm/run.sh`](../tests/vm/run.sh) starts a distribution's official cloud image in a
 virtual machine, installs the release archive, and checks among other things that:
 
 - programs, user services and root in a session cannot open the GPU while it is hidden,
   but system services and the other GPU still work
+- it falls asleep, and reading everything that a program may read about it does not wake
+  it
 - it stays hidden after systemd reloads and after suspend, and is back after a reboot
 - it refuses, and names the program, while the GPU is in use
 - restoring works after the helper was killed at 15 different moments
@@ -49,7 +52,7 @@ Never load the imitation GPU on a real computer.
 
 ## 3. Real hardware
 
-The imitation GPU cannot show whether a real card sleeps. That was tested on one laptop:
+The imitation GPU cannot prove that a real card sleeps. That was tested on one laptop:
 GTX 1650, NVIDIA driver 620.85.02, CachyOS, Plasma 6.8 on Wayland.
 
 | What | Result |

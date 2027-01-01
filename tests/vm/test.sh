@@ -21,6 +21,18 @@ read_everything() {
         -not -path '*/10000:01:*/10000:01:*' -exec timeout 5 head -c 256 {} + >/dev/null 2>&1
     lspci -vvv >/dev/null 2>&1
 }
+# One by one, because the imitation GPU falls asleep again quickly.
+name_waking_files() {
+    local file before
+    for file in $(find $SYS/ ${SYS%0}1/ /sys/bus/pci/devices/10000:00:01.0/ /proc/driver/nvidia -type f -readable \
+        -not -path '*/10000:01:*/10000:01:*' -not -path '*:00:01.0/10000:01:*' 2>/dev/null) lspci 'lspci -v' 'lspci -vvv'; do
+        asleep || return
+        before=$(awake_ms)
+        case $file in /*) head -c 256 "$file" >/dev/null 2>&1 ;; *) $file >/dev/null 2>&1 ;; esac
+        sleep 0.02
+        [ "$(awake_ms)" = "$before" ] || echo "        wakes it: $file"
+    done
+}
 state_is() { [ "$(hidedgpu --json | sed 's/.*"class":"\([a-z]*\)".*/\1/')" = "$1" ]; }
 modes() { stat -Lc '%a %n' $SYS/{config,current_link_speed,current_link_width,max_link_width} \
     /sys/bus/pci/devices/10000:00:01.0/{config,secondary_bus_number} /proc/bus/pci/10000:01/00.0; }
@@ -84,7 +96,12 @@ if [ -e $SYS/power_state ]; then
     awake=$(awake_ms)
     read_everything
     sleep 0.5
-    check 'reading everything about it does not wake it' [ "$(awake_ms)" = "$awake" ]
+    if [ "$(awake_ms)" = "$awake" ]; then
+        ok 'reading everything about it does not wake it'
+    else
+        bad 'reading everything about it does not wake it'
+        name_waking_files
+    fi
     sudo head -c 64 $SYS/config >/dev/null
     check '(which this test would notice)' [ "$(awake_ms)" != "$awake" ]
 fi

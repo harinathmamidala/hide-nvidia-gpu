@@ -61,7 +61,7 @@ test_desktop() {
     sleep 4
     shot available
     case $distro-$desktop in
-    arch-kde) use_plasma_applet 885 418 965 462 ;;
+    arch-kde) use_plasma_applet 885 427 965 462 ;;
     arch-gnome) use_gnome_toggle 978 230 ;;
     esac
     phase tray-start

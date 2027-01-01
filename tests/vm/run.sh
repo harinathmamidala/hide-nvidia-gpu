@@ -79,7 +79,12 @@ restart_guest() {
         local now; now=$(boot_id)
         [ -n "$now" ] && [ "$now" != "$before" ] && return
     done
-    echo 'the virtual machine did not restart' >&2; exit 1
+    echo 'the virtual machine did not restart' >&2
+    # What is it waiting for? (The kernel lists blocked tasks on the console.)
+    screen shot "$out/stuck.png"
+    screen key alt-sysrq-w
+    sleep 2
+    return 1
 }
 screen() { python3 "$here/qmp.py" "$work/qmp" "$@"; }
 wait_for_guest
@@ -109,12 +114,18 @@ result=0
 if [ -z "$desktop" ]; then
     guest 'bash vm/test.sh' 2>&1 | tee "$out/results.txt" || result=1
     guest 'hidedgpu hide'
+    guest 'sudo sysctl -q kernel.sysrq=1'
     guest "sudo sh -c 'echo deep >/sys/power/mem_sleep; systemd-run -q --on-active=1 systemctl suspend'" || true
     sleep 12
     if screen wakeup 2>/dev/null && wait_for_guest; then
         guest 'bash vm/test.sh after-suspend' 2>&1 | tee -a "$out/results.txt" || result=1
     else
         echo '  note  this virtual machine cannot suspend' | tee -a "$out/results.txt"
+        screen reset
+        wait_for_guest
+    fi
+    if ! restart_guest; then
+        echo '  note  after a suspend, this virtual machine cannot restart even if nothing is hidden' | tee -a "$out/results.txt"
         screen reset
         wait_for_guest
     fi
