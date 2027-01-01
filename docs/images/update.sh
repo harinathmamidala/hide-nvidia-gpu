@@ -12,8 +12,8 @@ cut() { # result, screenshot, WIDTHxHEIGHT+X+Y, picture
 cut arch-kde popup-available 460x500+820+300 plasma-available
 cut arch-kde popup-in-use 460x500+820+300 plasma-in-use
 cut arch-kde popup-hidden 460x500+820+300 plasma-hidden
-cut arch-gnome quick-settings-available 460x290+820+0 gnome-available
-cut arch-gnome quick-settings-hidden 460x290+820+0 gnome-hidden
+cut arch-gnome quick-settings-available 408x290+872+0 gnome-available
+cut arch-gnome quick-settings-hidden 408x290+872+0 gnome-hidden
 cut arch-gnome notification-in-use 560x220+360+0 gnome-in-use
-cut debian-13-xfce available 330x30+950+0 xfce-available
-cut debian-13-xfce hidden 330x30+950+0 xfce-hidden
+cut debian-13-xfce available 150x30+1130+0 xfce-available
+cut debian-13-xfce hidden 150x30+1130+0 xfce-hidden

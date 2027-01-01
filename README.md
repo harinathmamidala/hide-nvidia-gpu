@@ -89,6 +89,10 @@ To always show it, right-click the tray's arrow, choose *Configure System Tray*,
 
 ### GNOME 46 and later
 
+Ubuntu 22.04 and Debian 12 have an older GNOME. There, right-click **NVIDIA GPU
+Visibility** in the application menu, or set a keyboard shortcut for
+`hidedgpu toggle --notify`.
+
 Log out and back in after installing, then turn the extension on:
 
 ```sh
@@ -99,7 +103,7 @@ It adds a button to Quick Settings, and an icon to the top bar:
 
 | Available | Hidden |
 |:---:|:---:|
-| <img src="docs/images/gnome-available.png" width="400" alt="GNOME Quick Settings with the NVIDIA GPU button turned on"> | <img src="docs/images/gnome-hidden.png" width="400" alt="GNOME Quick Settings with the NVIDIA GPU button turned off"> |
+| <img src="docs/images/gnome-available.png" width="360" alt="GNOME Quick Settings with the NVIDIA GPU button turned on"> | <img src="docs/images/gnome-hidden.png" width="360" alt="GNOME Quick Settings with the NVIDIA GPU button turned off"> |
 
 If programs are using the GPU, it asks first:
 
@@ -112,7 +116,7 @@ Turn off the label. Clicking the icon hides or restores the GPU.
 
 | Available | Hidden |
 |:---:|:---:|
-| <img src="docs/images/xfce-available.png" width="330" alt="Xfce panel with the icon for an available GPU"> | <img src="docs/images/xfce-hidden.png" width="330" alt="Xfce panel with the icon for a hidden GPU"> |
+| <img src="docs/images/xfce-available.png" width="300" alt="Xfce panel with the icon for an available GPU"> | <img src="docs/images/xfce-hidden.png" width="300" alt="Xfce panel with the icon for a hidden GPU"> |
 
 ### Sway, Hyprland and others with Waybar
 
@@ -136,7 +140,8 @@ GPU directly.
 
 It does not stay, because on Linux an ordinary tray icon only exists while its program
 runs, and hidedgpu never leaves a program running. A keyboard shortcut for
-`hidedgpu toggle --notify` works everywhere.
+`hidedgpu toggle --notify` works everywhere. MATE only shows such icons if its panel has
+an *Indicator Applet*.
 
 ## Command line
 
@@ -158,16 +163,38 @@ program in your session can then hide and restore the GPU without asking:
 sudo install -m 644 contrib/49-hidedgpu-nopasswd.rules /etc/polkit-1/rules.d/
 ```
 
-On Debian and Ubuntu, first replace `wheel` with `sudo` in that file.
+On Debian and Ubuntu, first replace `wheel` with `sudo` in that file. Ubuntu 22.04 needs
+[another file](contrib/hidedgpu-nopasswd.pkla) instead; it says where to put it.
 
 ## Tested on
 
-<!-- TESTED -->
+Every change is tested in virtual machines with these systems:
+
+| Distribution | Kernel | Desktops |
+|---|---|---|
+| Arch Linux | 7.3 | Plasma 6.8, GNOME 51 |
+| Debian 12 | 6.1 | |
+| Debian 13 | 6.12 | Plasma 6.3, GNOME 48, Xfce, Cinnamon, MATE, LXQt |
+| Fedora 43 | 7.3 | |
+| Fedora 44 | 7.3 | GNOME 50, Sway with Waybar, COSMIC |
+| openSUSE Leap 16 | 6.12 | |
+| openSUSE Tumbleweed | 7.4 | |
+| Ubuntu 22.04 | 5.15 | |
+| Ubuntu 24.04 | 6.8 | GNOME 46 |
+| Ubuntu 26.04 | 7.0 | |
+
+Virtual machines have no NVIDIA card, so these tests use an imitation: a small driver
+that creates the same device files, and sleeps and wakes like the real one. The pictures
+above show it too. [How it is tested](docs/testing.md) has the details.
+
+**With a real card, it has been tested on one laptop so far**: a GTX 1650 with driver 620
+on CachyOS, with Plasma 6.8 on Wayland. If you try it on another one, please
+[say how it went][issues].
 
 ## Good to know
 
 - **Hidden means unusable, not invisible.** `lspci` and system monitors still list the
-  card by name, but cannot use or wake it.
+  card by name, but cannot use or wake it. (On Ubuntu 22.04, `lspci` leaves it out.)
 - **Programs running as root outside your session, system services and Docker containers
   are not blocked.** `sudo lspci` can wake the card for about 20 seconds.
 - **Log out only after restoring it.** If you log in while the GPU is hidden, the new

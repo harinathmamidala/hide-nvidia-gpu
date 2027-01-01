@@ -52,4 +52,5 @@ Done. If you installed any of these yourself, remove them too:
   ~/.config/systemd/user/plasma-kwin_wayland.service.d/hidedgpu.conf
   /etc/udev/rules.d/61-mutter-ignore-nvidia.rules
   /etc/polkit-1/rules.d/49-hidedgpu-nopasswd.rules
+  /etc/polkit-1/localauthority/50-local.d/hidedgpu-nopasswd.pkla
 EOF
