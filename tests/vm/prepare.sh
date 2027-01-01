@@ -32,6 +32,7 @@ fedora)
     sway) more='sway waybar greetd foot' ;;
     '') more= ;;
     esac
+    dnf -qy upgrade
     dnf -qy install $base $more
     ;;
 opensuse*)

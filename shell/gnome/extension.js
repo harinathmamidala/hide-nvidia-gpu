@@ -40,6 +40,8 @@ class HidedgpuIndicator extends SystemIndicator {
         super._init();
         this._cancellable = new Gio.Cancellable();
         this._available = false;
+        this._notification = null;
+        this._warning = null;
         this._icon = this._addIndicator();
         this._toggle = new QuickToggle({title: 'NVIDIA GPU', toggleMode: false});
         this._toggle.connect('clicked', () => this._run(this._available ? 'hide' : 'restore'));
@@ -58,6 +60,9 @@ class HidedgpuIndicator extends SystemIndicator {
         try {
             const {stdout} = await run(['status', '--json'], this._cancellable);
             const gpu = JSON.parse(stdout);
+            // The offer to hide it anyway is pointless once it is hidden.
+            if (gpu.class !== 'available')
+                this._warning?.destroy();
             this._available = gpu.class === 'available';
             this._icon.icon_name = gpu.icon;
             this._toggle.set({
@@ -73,6 +78,7 @@ class HidedgpuIndicator extends SystemIndicator {
 
     async _run(...args) {
         this._toggle.reactive = false;
+        this._notification?.destroy();
         try {
             const {code, stdout, stderr} = await run(args, this._cancellable);
             this._notify(code === 0 ? stdout : stderr, code === IN_USE);
@@ -85,11 +91,25 @@ class HidedgpuIndicator extends SystemIndicator {
         this._refresh();
     }
 
-    _notify(body, offerForce) {
+    _notify(text, offerForce) {
+        // Banners show everything on one line.
+        const body = text.replace('\n- ', ' ').replaceAll('\n- ', offerForce ? ', ' : ' ');
         const source = new MessageTray.Source({title: 'NVIDIA GPU', iconName: this._icon.icon_name});
         Main.messageTray.add(source);
-        const notification = new MessageTray.Notification({source, title: 'NVIDIA GPU', body});
+        const notification = new MessageTray.Notification({
+            source,
+            title: offerForce ? 'The GPU is in use' : 'NVIDIA GPU',
+            body,
+        });
+        this._notification = notification;
+        notification.connect('destroy', () => {
+            if (this._notification === notification)
+                this._notification = null;
+            if (this._warning === notification)
+                this._warning = null;
+        });
         if (offerForce) {
+            this._warning = notification;
             // Stays on the screen, and shows its button.
             notification.urgency = MessageTray.Urgency.CRITICAL;
             notification.addAction('Hide Anyway', () => this._run('hide', '--force'));
@@ -101,6 +121,7 @@ class HidedgpuIndicator extends SystemIndicator {
         // Stops listening only. An operation that is running completes.
         this._cancellable.cancel();
         this._monitor.cancel();
+        this._notification?.destroy();
         this.quickSettingsItems.forEach(item => item.destroy());
         super.destroy();
     }

@@ -30,6 +30,10 @@ use_gnome_toggle() {
     phase expect available 'the toggle does not hide a GPU that is in use'
     screen key esc; sleep 2
     shot notification-in-use
+    screen click 640 170; sleep 14
+    shot notification-hide-anyway
+    phase expect hidden 'clicking "Hide Anyway" hides it'
+    guest 'hidedgpu restore'
     phase demo-stop
     screen key meta_l-s; sleep 2
     screen click "$1" "$2"; sleep 14
@@ -60,6 +64,7 @@ test_desktop() {
     guest 'hidedgpu hide'; sleep 4
     shot hidden
     phase relogin
+    sleep 4
     shot new-session
     phase end
     return $bad

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <!-- In the middle of the brightness range, to be visible on light and dark panels. -->
+  <path fill="#8a939c" d="M4 8h6v48H4z"/>
+  <rect x="13" y="15" width="48" height="30" rx="4" fill="#3fa34d"/>
+  <circle cx="37" cy="30" r="10" fill="#fff" fill-opacity=".9"/>
+  <circle cx="37" cy="30" r="4" fill="#3fa34d"/>
+  <path fill="#8a939c" d="M19 48h26v6H19z"/>
+</svg>

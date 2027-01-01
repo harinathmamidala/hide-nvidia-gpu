@@ -51,11 +51,13 @@ pub struct Outcome {
     pub message: String,
 }
 
+/// In colour. Not every panel adapts symbolic icons to its own colour, which
+/// makes them invisible on dark ones.
 pub fn icon(v: Visibility) -> &'static str {
     match v {
-        Visibility::Available => "hidedgpu-available-symbolic",
-        Visibility::Hidden | Visibility::Absent => "hidedgpu-hidden-symbolic",
-        Visibility::Degraded | Visibility::Stuck => "dialog-warning-symbolic",
+        Visibility::Available => "hidedgpu-available",
+        Visibility::Hidden | Visibility::Absent => "hidedgpu-hidden",
+        Visibility::Degraded | Visibility::Stuck => "dialog-warning",
     }
 }
 
@@ -149,7 +151,8 @@ fn show_status(format: &str) -> String {
                 ("tooltip", &tooltip),
                 ("model", &s.model),
                 ("detail", &s.detail),
-                ("icon", icon(s.visibility)),
+                // For the applets of Plasma and GNOME, which do adapt them.
+                ("icon", &format!("{}-symbolic", icon(s.visibility))),
             ];
             let fields: Vec<String> =
                 fields.iter().map(|(k, v)| format!("\"{k}\":{}", json_string(v))).collect();

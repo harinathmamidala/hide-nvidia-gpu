@@ -24,7 +24,9 @@ for file in \
     "$PREFIX/bin/hidedgpu" \
     "$HELPER" \
     "$PREFIX/share/applications/hidedgpu.desktop" \
+    "$PREFIX/share/icons/hicolor/scalable/status/hidedgpu-available.svg" \
     "$PREFIX/share/icons/hicolor/scalable/status/hidedgpu-available-symbolic.svg" \
+    "$PREFIX/share/icons/hicolor/scalable/status/hidedgpu-hidden.svg" \
     "$PREFIX/share/icons/hicolor/scalable/status/hidedgpu-hidden-symbolic.svg" \
     /usr/share/polkit-1/actions/io.github.hidedgpu.policy \
     /usr/lib/tmpfiles.d/hidedgpu.conf \

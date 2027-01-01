@@ -5,7 +5,7 @@
   <action id="io.github.hidedgpu.manage">
     <description>Hide or restore the NVIDIA GPU</description>
     <message>Authentication is required to hide or restore the NVIDIA GPU</message>
-    <icon_name>hidedgpu-available-symbolic</icon_name>
+    <icon_name>hidedgpu-available</icon_name>
     <defaults>
       <allow_any>auth_admin</allow_any>
       <allow_inactive>auth_admin</allow_inactive>

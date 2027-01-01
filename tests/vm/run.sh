@@ -23,6 +23,11 @@ arch) url=https://geo.mirror.pkgbuild.com/images/latest/Arch-Linux-x86_64-cloudi
 *) echo "unknown distribution: $distro" >&2; exit 2 ;;
 esac
 
+display=virtio-vga,xres=1280,yres=800
+# On this kernel, virtio's graphics device is not a direct child of the PCI
+# device, as it is for real GPUs.
+[ "$distro" != ubuntu-22.04 ] || display=VGA
+
 step() { echo "::group::$*"; }
 end() { echo '::endgroup::'; }
 
@@ -48,7 +53,7 @@ cloud-localds "$work/seed.iso" "$work/user-data" "$work/meta-data"
 qemu-system-x86_64 -enable-kvm -cpu host -smp "$(nproc)" -m "${VM_MEMORY:-4096}" \
     -drive file="$work/disk.qcow2",if=virtio,cache=unsafe -drive file="$work/seed.iso",if=virtio,format=raw \
     -nic user,model=virtio-net-pci,hostfwd=tcp:127.0.0.1:2222-:22 \
-    -device virtio-vga,xres=1280,yres=800 -device qemu-xhci -device usb-tablet -device usb-kbd \
+    -device "$display" -device qemu-xhci -device usb-tablet -device usb-kbd \
     -display none -serial file:"$out/console.log" -qmp unix:"$work/qmp",server,nowait &
 vm=$!
 trap 'kill $vm 2>/dev/null || true' EXIT
@@ -103,6 +108,16 @@ end
 result=0
 if [ -z "$desktop" ]; then
     guest 'bash vm/test.sh' 2>&1 | tee "$out/results.txt" || result=1
+    guest 'hidedgpu hide'
+    guest "sudo sh -c 'echo deep >/sys/power/mem_sleep; systemd-run -q --on-active=1 systemctl suspend'" || true
+    sleep 12
+    if screen wakeup 2>/dev/null && wait_for_guest; then
+        guest 'bash vm/test.sh after-suspend' 2>&1 | tee -a "$out/results.txt" || result=1
+    else
+        echo '  note  this virtual machine cannot suspend' | tee -a "$out/results.txt"
+        screen reset
+        wait_for_guest
+    fi
     # A reboot must always make the GPU available again.
     guest 'hidedgpu hide && hidedgpu'
     restart_guest

@@ -39,9 +39,8 @@ echo 'Installing:'
 put 755 $BUILT/hidedgpu "$PREFIX/bin/hidedgpu"
 put 755 $BUILT/hidedgpu-helper "$HELPER"
 put 644 data/hidedgpu.desktop "$PREFIX/share/applications/hidedgpu.desktop"
-for state in available hidden; do
-    put 644 "data/hidedgpu-$state-symbolic.svg" \
-        "$PREFIX/share/icons/hicolor/scalable/status/hidedgpu-$state-symbolic.svg"
+for icon in available available-symbolic hidden hidden-symbolic; do
+    put 644 "data/hidedgpu-$icon.svg" "$PREFIX/share/icons/hicolor/scalable/status/hidedgpu-$icon.svg"
 done
 # polkit and tmpfiles.d only look in fixed places.
 fill data/io.github.hidedgpu.policy.in /usr/share/polkit-1/actions/io.github.hidedgpu.policy

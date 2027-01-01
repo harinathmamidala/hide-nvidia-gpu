@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Control a QEMU screen: qmp.py SOCKET shot FILE.png | key a-b | click X Y | move X Y
+"""Control a QEMU screen: qmp.py SOCKET shot FILE.png | key a-b | click X Y | move X Y | wakeup | reset
 
 X and Y are pixels of a 1280x800 screen.
 """
@@ -43,6 +43,10 @@ def main():
         run("screendump", filename=args[0], format="png")
     elif action == "key":
         run("send-key", keys=[{"type": "qcode", "data": k} for k in args[0].split("-")])
+    elif action == "wakeup":
+        run("system_wakeup")
+    elif action == "reset":
+        run("system_reset")
     elif action in ("click", "move"):
         move(*args)
         time.sleep(0.3)

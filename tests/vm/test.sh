@@ -22,6 +22,13 @@ finish() { echo "$passed passed, $failed failed"; [ $failed = 0 ]; exit; }
 . /etc/os-release
 echo "## $PRETTY_NAME, kernel $(uname -r), $(systemctl --version | head -1)"
 
+if [ "${1:-}" = after-suspend ]; then
+    check 'it stays hidden after suspend and resume' denied /dev/nvidia0
+    refuses 'and the files that wake it stay protected' cat $SYS/config
+    code 'restore' 0 hidedgpu restore
+    check 'applications can open it again' opens /dev/nvidia0
+    finish
+fi
 if [ "${1:-}" = after-reboot ]; then
     check 'a reboot makes the GPU available again' state_is available
     check 'applications can open it again' opens /dev/nvidia0
@@ -52,7 +59,7 @@ check 'the status says hidden' state_is hidden
 for n in $nodes; do check "an application cannot open $n" denied $n; done
 check 'nor can root in a user session' sudo sh -c "sh -c ': <>/dev/nvidia0' 2>&1 | grep -q 'not permitted'"
 check 'nor can a service of the user' sh -c "systemd-run --user --wait --pipe -q sh -c ': <>/dev/nvidia0' 2>&1 | grep -q 'not permitted'"
-check 'system services still can' sudo systemd-run --wait --pipe -q sh -c ': <>/dev/nvidia0'
+check 'system services still can' sudo systemd-run --wait -q sh -c ': <>/dev/nvidia0'
 other=$(for d in /dev/dri/renderD*; do [ $d = $(render) ] || echo $d; done | head -1)
 [ -z "$other" ] || check "the other GPU ($other) still works" opens $other
 refuses 'applications cannot read files that wake the GPU' cat $SYS/config
@@ -62,13 +69,6 @@ check 'lspci still lists the GPU' sh -c 'lspci -D 2>/dev/null | grep -qi "10000:
 code 'hiding it again is harmless' 0 hidedgpu hide
 sudo systemctl daemon-reload && sudo systemctl daemon-reexec && systemctl --user daemon-reload
 check 'it stays hidden when systemd reloads' denied /dev/nvidia0
-echo s2idle | sudo tee /sys/power/mem_sleep >/dev/null 2>&1
-if sudo rtcwake -m mem -s 4 >/tmp/suspend 2>&1; then
-    check 'it stays hidden after suspend and resume' denied /dev/nvidia0
-    refuses 'and the files that wake it stay protected' cat $SYS/config
-else
-    echo "  note  suspend does not work here: $(tail -1 /tmp/suspend)"
-fi
 code 'restore' 0 hidedgpu restore
 check 'the status says available' state_is available
 for n in $nodes; do check "an application can open $n" opens $n; done
