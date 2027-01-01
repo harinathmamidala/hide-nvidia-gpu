@@ -6,12 +6,13 @@ desktop=${1:-}
 export DEBIAN_FRONTEND=noninteractive
 case $ID in
 ubuntu | debian)
+    echo "Acquire::Retries \"6\";" >/etc/apt/apt.conf.d/80-retries
     apt-get update -q
     base='gcc make pciutils'
-    if [ "$ID" = ubuntu ]; then base="$base linux-generic"; else base="$base linux-image-amd64 linux-headers-amd64"; fi
+    if [ "$ID" = ubuntu ]; then base="$base linux-generic"; else base="$base linux-image-amd64 linux-headers-amd64 dbus-user-session"; fi
     if apt-cache show pkexec >/dev/null 2>&1; then base="$base pkexec"; else base="$base policykit-1"; fi
     case $desktop in
-    gnome) if [ "$ID" = ubuntu ]; then more=ubuntu-desktop-minimal; else more='gdm3 gnome-session gnome-shell-extension-prefs'; fi ;;
+    gnome) if [ "$ID" = ubuntu ]; then more=ubuntu-desktop-minimal; else more='gdm3 gnome-session gnome-shell-extension-prefs gnome-backgrounds'; fi ;;
     kde) more='kde-plasma-desktop sddm' ;;
     xfce) more='xfce4 lightdm xfce4-genmon-plugin xserver-xorg mate-polkit' ;;
     cinnamon) more='cinnamon-core lightdm xserver-xorg' ;;
@@ -19,12 +20,13 @@ ubuntu | debian)
     lxqt) more='lxqt-core lightdm openbox xserver-xorg lxqt-policykit' ;;
     '') more= ;;
     esac
-    apt-get install -qy -o Dpkg::Options::=--force-confnew $base $more
+    apt-get install -qy -o Dpkg::Options::=--force-confnew $base
+    [ -z "$more" ] || apt-get install -qy -o Dpkg::Options::=--force-confnew $more
     ;;
 fedora)
     base='kernel kernel-modules kernel-devel gcc make pciutils polkit tar'
     case $desktop in
-    gnome) more='gdm gnome-shell gnome-session-wayland-session ptyxis gnome-extensions-app' ;;
+    gnome) more='gdm gnome-shell gnome-session-wayland-session ptyxis gnome-extensions-app gnome-backgrounds' ;;
     kde) more='plasma-desktop plasma-workspace kwin sddm sddm-wayland-plasma konsole' ;;
     cosmic) more='cosmic-session cosmic-comp cosmic-panel cosmic-applets cosmic-greeter greetd' ;;
     sway) more='sway waybar greetd foot' ;;
@@ -47,7 +49,7 @@ arch)
     pacman -Syu --noconfirm --needed linux linux-headers gcc make pciutils polkit
     case $desktop in
     kde) pacman -S --noconfirm --needed plasma-desktop plasma-workspace sddm konsole ttf-dejavu noto-fonts breeze-icons pipewire-jack qt6-multimedia-ffmpeg ;;
-    gnome) pacman -S --noconfirm --needed gnome-shell gdm gnome-session gnome-control-center noto-fonts pipewire-jack ;;
+    gnome) pacman -S --noconfirm --needed gnome-shell gdm gnome-session gnome-control-center gnome-backgrounds noto-fonts pipewire-jack ;;
     hyprland) pacman -S --noconfirm --needed hyprland uwsm waybar greetd noto-fonts foot ;;
     esac
     ;;

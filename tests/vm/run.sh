@@ -83,8 +83,16 @@ end
 
 step 'Install packages'
 scp "${ssh_options[@]}" -P 2222 -r "$here" "$archive" tester@127.0.0.1: >/dev/null
-guest "sudo sh vm/prepare.sh $desktop" >"$out/prepare.log" 2>&1 || { tail -60 "$out/prepare.log"; exit 1; }
-tail -5 "$out/prepare.log"
+# In the background, because installing a desktop may restart the network.
+guest "sudo systemd-run -q --unit=prepare sh -c 'sh /home/tester/vm/prepare.sh $desktop >/var/log/prepare.log 2>&1; echo \$? >/var/log/prepare.code'"
+code=
+for _ in $(seq 240); do
+    code=$(guest 'cat /var/log/prepare.code 2>/dev/null' || true)
+    [ -n "$code" ] && break
+    sleep 5
+done
+guest 'sudo cat /var/log/prepare.log' >"$out/prepare.log" || true
+[ "$code" = 0 ] || { tail -60 "$out/prepare.log"; exit 1; }
 restart_guest
 end
 

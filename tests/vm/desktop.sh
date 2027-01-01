@@ -2,27 +2,65 @@
 # guest() and screen(), and leaves screenshots in $out.
 shots=0
 shot() { shots=$((shots + 1)); screen shot "$out/$(printf %02d $shots)-$1.png"; }
-phase() { guest "bash vm/desktop-test.sh $desktop $*"; }
+phase() { guest "bash vm/desktop-test.sh $desktop $(printf '%q ' "$@")" || bad=1; }
+
+# Uses the applet with the mouse, as a person would.
+use_plasma_applet() {
+    screen click 1101 768; sleep 3
+    shot popup-available
+    phase demo-start
+    screen click "$1" "$2"; sleep 4
+    shot popup-in-use
+    phase expect available 'the applet does not hide a GPU that is in use'
+    phase demo-stop
+    screen click "$1" "$2"; sleep 14
+    shot popup-hidden
+    phase expect hidden 'clicking "Hide GPU" hides it'
+    screen click "$1" "$2"; sleep 5
+    shot popup-restored
+    phase expect available 'clicking "Restore GPU" restores it'
+    screen key esc
+}
+use_gnome_toggle() {
+    screen key esc; sleep 1; screen key meta_l-s; sleep 2
+    shot quick-settings-available
+    phase demo-start
+    screen click "$1" "$2"; sleep 3
+    shot quick-settings-in-use
+    phase expect available 'the toggle does not hide a GPU that is in use'
+    screen key esc; sleep 2
+    shot notification-in-use
+    phase demo-stop
+    screen key meta_l-s; sleep 2
+    screen click "$1" "$2"; sleep 14
+    shot quick-settings-hidden
+    phase expect hidden 'clicking the toggle hides the GPU'
+    screen click "$1" "$2"; sleep 5
+    phase expect available 'clicking it again restores the GPU'
+    screen key esc
+}
 
 test_desktop() {
     local bad=0
-    phase wait || { shot no-desktop; return 1; }
+    phase wait
+    [ $bad = 0 ] || { shot no-desktop; return 1; }
     shot desktop
-    phase session || bad=1
-    phase setup || bad=1
+    phase session
+    phase setup
     sleep 4
     shot available
-    if [ "$desktop" = gnome ]; then
-        screen key esc; sleep 1; screen key meta_l-s; sleep 2
-        shot quick-settings
-    fi
-    phase tray-start || bad=1
+    case $distro-$desktop in
+    arch-kde) use_plasma_applet 1000 700 ;;
+    arch-gnome) use_gnome_toggle 978 230 ;;
+    esac
+    phase tray-start
     sleep 4
     shot tray
-    phase tray-check || bad=1
+    phase tray-check
     guest 'hidedgpu hide'; sleep 4
     shot hidden
-    guest 'hidedgpu restore'
-    phase end || bad=1
+    phase relogin
+    shot new-session
+    phase end
     return $bad
 }

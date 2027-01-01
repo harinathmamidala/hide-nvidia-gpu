@@ -1,6 +1,6 @@
 #!/bin/bash
 # Runs as the test user, next to a graphical session: desktop-test.sh DESKTOP PHASE
-desktop=$1 phase=$2
+desktop=$1 phase=$2 # and arguments of the phase
 export XDG_RUNTIME_DIR=/run/user/$(id -u)
 export DBUS_SESSION_BUS_ADDRESS=unix:path=$XDG_RUNTIME_DIR/bus
 failed=0
@@ -100,6 +100,29 @@ EOF
         check 'Waybar runs with the module' pgrep -x waybar
         ;;
     esac
+    ;;
+expect)
+    check "$4" state_is "$3"
+    ;;
+demo-start)
+    cp "$(command -v sleep)" /tmp/demo-game
+    systemd-run --user --collect -q --unit=demo-game sh -c 'exec /tmp/demo-game 600 3<>/dev/nvidia0'
+    sleep 1
+    ;;
+demo-stop)
+    systemctl --user stop demo-game
+    ;;
+relogin)
+    # Logging in while the GPU is hidden must give a working desktop.
+    sudo rm -f /run/gdm*/ran-once /run/greetd*.run
+    sudo systemctl restart display-manager
+    sleep 8
+    for _ in $(seq 45); do [ -n "$(pid_of $compositor)" ] && break; sleep 2; done
+    sleep 15
+    check 'the desktop starts while the GPU is hidden' pgrep -u "$(id -u)" -x $compositor
+    check 'and the GPU is still hidden' state_is hidden
+    check 'restore in the new session' app hidedgpu restore
+    server >/tmp/servers
     ;;
 tray-start)
     setsid hidedgpu tray >/tmp/tray.log 2>&1 &

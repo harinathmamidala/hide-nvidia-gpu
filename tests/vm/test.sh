@@ -38,7 +38,8 @@ echo 'In use:'
 sleep 300 3<>/dev/nvidia0 & holder=$!
 sleep 0.3
 code 'hide asks to close the program first' 6 hidedgpu hide
-check 'and names it' grep -q "sleep (pid $holder)" /tmp/out
+cp /tmp/out /tmp/in-use
+check 'and names it' grep "sleep (pid $holder)" /tmp/in-use
 check 'and changes nothing' opens /dev/nvidia0
 code 'hide --force hides it anyway' 0 hidedgpu hide --force
 check 'new programs cannot open it' denied /dev/nvidia0
@@ -61,6 +62,13 @@ check 'lspci still lists the GPU' sh -c 'lspci -D 2>/dev/null | grep -qi "10000:
 code 'hiding it again is harmless' 0 hidedgpu hide
 sudo systemctl daemon-reload && sudo systemctl daemon-reexec && systemctl --user daemon-reload
 check 'it stays hidden when systemd reloads' denied /dev/nvidia0
+echo s2idle | sudo tee /sys/power/mem_sleep >/dev/null 2>&1
+if sudo rtcwake -m mem -s 4 >/tmp/suspend 2>&1; then
+    check 'it stays hidden after suspend and resume' denied /dev/nvidia0
+    refuses 'and the files that wake it stay protected' cat $SYS/config
+else
+    echo "  note  suspend does not work here: $(tail -1 /tmp/suspend)"
+fi
 code 'restore' 0 hidedgpu restore
 check 'the status says available' state_is available
 for n in $nodes; do check "an application can open $n" opens $n; done
@@ -87,12 +95,12 @@ check 'parallel operations leave a consistent state' sh -c "hidedgpu | grep -q '
 check 'and the permissions as before' [ "$(modes)" = "$before" ]
 
 echo 'Off the PCI bus:'
-cycles=0
+cycles=0 node=$(render)
 for _ in 1 2 3; do
-    hidedgpu hide --remove >/tmp/remove 2>&1 && state_is hidden && [ ! -e $SYS ] && [ ! -e "$(render)" ] &&
-        hidedgpu restore >/tmp/restore 2>&1 && state_is available && opens /dev/nvidia0 && [ -e "$(render)" ] && cycles=$((cycles + 1))
+    hidedgpu hide --remove >/tmp/remove 2>&1 && state_is hidden && [ ! -e $SYS ] && [ ! -e "$node" ] &&
+        hidedgpu restore >/tmp/restore 2>&1 && state_is available && opens /dev/nvidia0 && [ -e "$node" ] && cycles=$((cycles + 1))
 done
-check "3 cycles of hide --remove and restore ($cycles worked; $(tail -1 /tmp/remove) $(tail -1 /tmp/restore))" [ $cycles = 3 ]
+check "3 cycles of hide --remove and restore ($cycles worked; $(tail -1 /tmp/remove) $(tail -1 /tmp/restore 2>&1))" [ $cycles = 3 ]
 sleep 300 3<>/dev/nvidia0 & holder=$!
 sleep 0.3
 code 'hide --remove refuses while a program uses the GPU' 2 hidedgpu hide --remove

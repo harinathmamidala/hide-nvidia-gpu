@@ -1,0 +1,9 @@
+# The same as 49-hidedgpu-nopasswd.rules, for the older polkit of Ubuntu 22.04.
+# Install as root:
+#   install -m 644 contrib/hidedgpu-nopasswd.pkla /etc/polkit-1/localauthority/50-local.d/
+[Hide and restore the NVIDIA GPU without a password]
+Identity=unix-group:sudo
+Action=io.github.hidedgpu.manage
+ResultActive=yes
+ResultInactive=auth_admin
+ResultAny=auth_admin

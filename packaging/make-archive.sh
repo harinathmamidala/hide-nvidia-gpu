@@ -4,8 +4,8 @@
 set -eu
 cd "$(dirname "$0")/.."
 target=x86_64-unknown-linux-musl
-version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
-name=hidedgpu-$version-x86_64-linux
+# No version in the name, so that the link to the latest release never changes.
+name=hidedgpu-x86_64-linux
 cargo build --release --locked --target $target
 mkdir -p "dist/$name/bin"
 cp target/$target/release/hidedgpu target/$target/release/hidedgpu-helper "dist/$name/bin/"

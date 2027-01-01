@@ -1,159 +1,69 @@
-# hidedgpu
+# hide-nvidia-gpu
 
-Hides an NVIDIA laptop GPU from applications, and brings it back, without rebooting,
-unloading kernel modules or touching the driver installation.
+**Hide your laptop's NVIDIA GPU from every app, so that it stays asleep. Bring it back
+with one click. No reboot, no logout, no driver changes.**
 
-```
-$ hidedgpu
-NVIDIA GeForce GTX 1650: available (0000:01:00.0)
-Ready to use; power state D3cold.
+On hybrid laptops, any program that looks for a GPU can wake the NVIDIA card and drain
+the battery. `hidedgpu` makes the card unavailable to all applications until you want
+it back. Your desktop keeps running undisturbed.
+
+```console
 $ hidedgpu hide
+NVIDIA GeForce GTX 1650 is now hidden from applications. It is asleep (D3cold).
+
+$ nvidia-smi
+Failed to initialize NVML: Insufficient Permissions
+
 $ hidedgpu restore
+NVIDIA GeForce GTX 1650 is available again.
 ```
 
-While hidden, applications cannot open the GPU, so they see only the other one and
-cannot wake it. The desktop (KWin, GNOME Shell) keeps it open, which does not stop
-it from sleeping. A reboot always makes it available again.
+- **Nothing runs in the background.** The Linux kernel does the blocking.
+- **It warns you first.** If programs are using the GPU, it names them and changes nothing.
+- **It checks the result** and never reports a success that did not happen.
+- **It is always reversible.** `hidedgpu restore` or a reboot brings the GPU back.
 
-`hide` first looks for applications that are using the GPU and asks you to close
-them. `hide --force` skips that; those programs then keep the GPU until they exit.
-
-## Test status
-
-Read this before relying on it.
-
-| What | How it was tested |
-|---|---|
-| Hide and restore logic, including failures, rollback and crash recovery | 33 automated tests against a simulated system |
-| The kernel filter | In a small interpreter in the tests, and accepted by kernel 7.4 |
-| **`hide` and `restore` on a real GPU** | Once, on a GTX 1650 with driver 620.85.02, Plasma 6.8.4 (Wayland), CachyOS. Hidden for ten minutes, then usable again. Info Center was denied the GPU and saw only the Intel one. The GPU was asleep (D3cold) right after hiding. It woke once while information tools were open, which led to the next row |
-| That information tools do not wake the hidden GPU | With the same files made unreadable in a sandbox: `inxi -v8`, `lspci -vvv`, `fastfetch`, Mission Center, `nvtop`, `btop`, Info Center, `glxinfo`, `eglinfo`, `vulkaninfo` and `nvidia-smi` all left it in D3cold. **Not yet with a real `hide`** |
-| That the GPU sleeps while KWin has it open | Measured on a GTX 1650 with driver 620.85.02: D3cold in 20 of 20 samples |
-| That programs cope with being denied | Vulkan, EGL and `nvidia-smi`, with the same nodes denied through Landlock |
-| Status, tray icon, Plasma applet loading, installer dry run | On CachyOS, kernel 7.4, Plasma 6.8.4 (Wayland) |
-| **`hide --remove` on a real GPU** | **Not yet** |
-| GNOME extension, `contrib/` files, other desktops and distributions | Not yet; written from documentation and source code |
-
-## How it works
-
-`hide` attaches a small filter to the cgroup `/user.slice`, which contains
-everything that users run. The kernel consults it whenever a process opens a device
-node, and it answers "not permitted" for the GPU's nodes: `/dev/nvidia*`, and its
-own `/dev/dri` and `/dev/i2c` entries. The compositor's cgroup is exempt. systemd's
-`DeviceAllow=` and container device rules use the same kernel feature.
-
-- The filter needs no running process. It stays until `restore` detaches it or the
-  computer restarts.
-- It applies to root and setuid programs in the session, so NVIDIA's
-  `nvidia-modprobe` cannot undo it as it undoes changed file permissions.
-- Nothing is unloaded, unbound or removed, so nothing can hang.
-- After attaching it, hidedgpu checks that the kernel now denies the GPU to hidedgpu
-  itself, and that no application got in at the last moment.
-
-Applications can still *read about* the GPU: `lspci`, `/sys` and hardware information
-tools list it by name. A few of those files power the GPU up for about 20 seconds when
-they are read: its PCI configuration, link speed and width, and the registers of its
-HDMI audio, also those of the PCIe port above it. While the GPU is hidden, `hide` makes
-these readable only by root, and `restore` puts the original permissions back. Tools
-then leave out such details as the link speed, and `lspci` prints "Cannot open" for
-them. Programs that run as root, such as `sudo lspci`, can still wake the GPU.
-
-### Taking it off the bus instead: `hide --remove`
-
-This makes the GPU disappear completely, also from `lspci` and from the desktop. Use
-it if your GPU cannot sleep while the desktop has it open (`hide` tells you), or if
-your system has no systemd. It is stricter and riskier, and may need the setup
-[below](#setup-for-hide---remove).
-
-It removes every function of the card through
-`/sys/bus/pci/devices/<address>/remove`. `restore` wakes the PCIe port, waits for the
-link, rescans the bus below it, waits for the driver, puts the power settings back,
-and opens `/dev/nvidia0` to prove that the GPU really starts. By hand, this has two
-traps:
-
-**Removing a GPU that is in use hangs.** NVIDIA's driver does not refuse. It waits
-inside the kernel, with no timeout, until every user has closed the GPU, and blocks
-PCI rescans meanwhile ([`nv_pci_remove_helper`][nvpci]). Open `/dev/i2c-*` nodes of
-the GPU cause the same hang. So hidedgpu looks through the open files and memory
-mappings of every process, and refuses if anything would block. Desktops and sound
-servers that hold only `/dev/dri` or `/dev/snd` nodes are first told that the device
-is gone, which makes them let go; if they do not, hidedgpu takes it back.
-
-**Rescanning can find nothing.** With nothing behind it, the PCIe port goes to sleep.
-The kernel does not wake it for a scoped rescan, and skips its usual wait for the
-link because there is no device to wait for ([`pci.c`][pcic]). hidedgpu does both,
-and retries.
-
-### Why not something simpler
-
-| Mechanism | Problem |
-|---|---|
-| Changing permissions on `/dev/nvidia*` | Does not apply to root, and NVIDIA's setuid `nvidia-modprobe` resets them |
-| Environment variables that select the other GPU | Every program is free to ignore them |
-| Only unbinding the driver | Hangs like removal does. NVIDIA's udev rule also sets `power/control=on` on unbind, which keeps the GPU powered |
-| `vfio-pci` | Needs the same unbinding |
-
-### What can go wrong
-
-| Result | Exit code | Meaning |
-|---|---|---|
-| In use | 6 | Applications are using the GPU. Nothing was changed. The message names them |
-| Refused | 2 | Nothing was changed. The message says why |
-| Rolled back | 3 | It did not work, and the GPU is available as before |
-| Waiting | 4 | Only with `--remove`: a program opened the GPU in the last few milliseconds. The kernel finishes once it is closed; then run `hidedgpu restore` |
-| Failed | 5 | The GPU is not in the requested state. Running `hidedgpu restore` again is safe |
-
-The state comes from the kernel. `/run/hidedgpu/state` records what to put back, and
-restore works without it. Ctrl-C does not interrupt an operation. Everything is
-logged: `journalctl -t hidedgpu`.
-
-## Tray icon
-
-**A permanent tray icon and "no running process" exclude each other on Linux.** In
-the StatusNotifierItem protocol used by KDE, Xfce, GNOME's AppIndicator extension
-and others, an icon is an object that a running program offers over D-Bus. In the
-older X11 protocol, it is a window of a running program. When the program exits,
-the icon disappears. No launcher or file format gets around this.
-
-The way out is to let the desktop's own panel, which runs anyway, show the icon:
-
-| Desktop | Icon | Extra process |
-|---|---|---|
-| KDE Plasma 6 | Permanent: applet in the system tray | None |
-| GNOME 45 and later | Permanent: extension in Quick Settings | None |
-| Xfce | Permanent: Generic Monitor plugin, command `hidedgpu status --genmon` | A few milliseconds per refresh |
-| Waybar | Permanent: custom module, `exec` = `hidedgpu status --json`, `return-type` = `json` | A few milliseconds per refresh |
-| Anything with a tray | Temporary: start "NVIDIA GPU Visibility" from the menu | Exits after one action, or after 60 seconds unused |
-
-Panels only load QML (Plasma) or JavaScript (GNOME), so these two applets cannot be
-written in Rust. They contain no GPU logic: they run the `hidedgpu` command and
-show its answer.
-
-To turn them on after installing:
-
-- **Plasma:** right-click the tray's arrow, choose *Configure System Tray*, then
-  *Entries*, and set *NVIDIA GPU Visibility* to *Always shown*. If it is not
-  listed, log out and back in.
-- **GNOME:** log out and back in, then run
-  `gnome-extensions enable hidedgpu@hidedgpu.github.io`.
+<!-- SCREENSHOTS -->
 
 ## Install
 
-You need Rust 1.89 or later, a C linker, and polkit with `pkexec`.
+You need a hybrid laptop (Intel or AMD graphics plus NVIDIA), NVIDIA's own driver,
+and systemd. Download the latest release. It works on every distribution:
+
+```sh
+curl -LO https://github.com/harinathmamidala/hide-nvidia-gpu/releases/latest/download/hidedgpu-x86_64-linux.tar.gz
+tar xzf hidedgpu-x86_64-linux.tar.gz
+cd hidedgpu-x86_64-linux
+sudo ./install.sh
+hidedgpu check      # says whether the GPU can be hidden, and changes nothing
+```
+
+It also needs polkit's `pkexec`, which desktops normally bring along. If it is missing:
+
+| Distribution | Command |
+|---|---|
+| Arch, CachyOS, Manjaro, EndeavourOS | `sudo pacman -S --needed polkit` |
+| Fedora | `sudo dnf install polkit` |
+| openSUSE | `sudo zypper install pkexec` |
+| Debian, Ubuntu, Linux Mint, Pop!_OS | `sudo apt install pkexec` (before Debian 12 and Ubuntu 24.04: `policykit-1`) |
+
+<details>
+<summary>Build it yourself</summary>
+
+You need Rust 1.89 or later and a C linker.
 
 | Distribution | Command |
 |---|---|
 | Arch, CachyOS | `sudo pacman -S --needed rust polkit` |
 | Fedora | `sudo dnf install cargo gcc polkit` |
-| openSUSE | `sudo zypper install cargo gcc polkit` |
+| openSUSE Tumbleweed | `sudo zypper install cargo gcc polkit` |
 | Debian 13, Ubuntu 24.04 and later | `sudo apt install build-essential rustup pkexec && rustup default stable` |
 
-If your distribution's Rust is too old, use [rustup](https://rustup.rs). Then:
-
 ```sh
+git clone https://github.com/harinathmamidala/hide-nvidia-gpu
+cd hide-nvidia-gpu
 cargo build --release
 sudo ./install.sh
-hidedgpu check      # says whether the GPU can be hidden, and changes nothing
 ```
 
 To install under `/usr` instead, for example in a package:
@@ -163,104 +73,82 @@ HIDEDGPU_HELPER=/usr/libexec/hidedgpu-helper cargo build --release
 PREFIX=/usr DESTDIR=/path/to/package ./install.sh
 ```
 
-Every hide and restore asks for an administrator password. To skip that, see
-`contrib/49-hidedgpu-nopasswd.rules`.
+</details>
 
-## Setup for `hide --remove`
+## Tray icon
 
-Plain `hide` needs none of this. `hidedgpu check --remove` tells you whether
-`--remove` does.
+<!-- TRAY -->
 
-### KDE Plasma
+## Command line
 
-Since version 6.7, KWin loads every installed Vulkan and OpenGL driver. NVIDIA's keep
-`/dev/nvidia0` open until the process that loaded them ends, so KWin cannot let go of
-the GPU. Limit KWin to Mesa, then log out and back in:
+| Command | What it does |
+|---|---|
+| `hidedgpu` | Shows whether the GPU is available or hidden, and whether it sleeps |
+| `hidedgpu check` | Says whether it can be hidden now, and by which programs it is used |
+| `hidedgpu hide` | Hides it |
+| `hidedgpu hide --force` | Hides it even if programs use it. They keep it until they exit |
+| `hidedgpu restore` | Brings it back |
+| `hidedgpu toggle` | Does whichever of the two applies. Good for a keyboard shortcut |
 
-```sh
-install -Dm 644 contrib/kwin-mesa-only.conf \
-  ~/.config/systemd/user/plasma-kwin_wayland.service.d/hidedgpu.conf
-```
+`hidedgpu --help` lists the rest, such as JSON output for status bars.
 
-Games and `prime-run` still use the NVIDIA GPU. Monitors connected to ports of the
-NVIDIA GPU may become slower or stop working.
-
-### GNOME
-
-Tell GNOME Shell to ignore the GPU, then reboot. Monitors on the NVIDIA GPU's ports
-stay dark.
+Hiding and restoring ask for your password. To skip that, install this rule. Any
+program in your session can then hide and restore the GPU without asking:
 
 ```sh
-sudo install -m 644 contrib/61-mutter-ignore-nvidia.rules /etc/udev/rules.d/
+sudo install -m 644 contrib/49-hidedgpu-nopasswd.rules /etc/polkit-1/rules.d/
 ```
 
-### X11 sessions
+On Debian and Ubuntu, first replace `wheel` with `sudo` in that file.
 
-Xorg opens every GPU when it starts and cannot release NVIDIA's. Use a Wayland
-session, or start Xorg without the GPU (`Option "AutoAddGPU" "false"` in a
-`ServerFlags` section), which also disables render offloading in that session.
+## Tested on
 
-## Limitations
+<!-- TESTED -->
 
-Of `hide`:
+## Good to know
 
-- **It needs systemd with cgroup v2**, the default on all current major
-  distributions. Otherwise it refuses, and `--remove` still works.
-- **The GPU must be able to sleep while it is open.** That takes NVIDIA's fine-grained
-  power management: a Turing (GTX 16, RTX 20) or later GPU, and
-  `NVreg_DynamicPowerManagement=0x02` or a driver that defaults to it. hidedgpu says
-  whether the GPU went to sleep.
-- **It covers what users run, not system services** or containers that a system
-  service starts, such as Docker's.
-- **Compositors are exempt only if they run in a service of their own**, as on Plasma
-  and GNOME, or with uwsm. Others, and Xorg, keep what they have open, but cannot open
-  the GPU again until it is restored.
-- **If you log out while the GPU is hidden**, the next session starts without it.
-  After restoring it, log in again to use monitors on its ports.
-- It does not work with several NVIDIA GPUs, because they share `/dev/nvidiactl`.
+- **Hidden means unusable, not invisible.** `lspci` and system monitors still list the
+  card by name, but cannot use or wake it.
+- **Programs running as root outside your session, system services and Docker containers
+  are not blocked.** `sudo lspci` can wake the card for about 20 seconds.
+- **Log out only after restoring it.** If you log in while the GPU is hidden, the new
+  session starts without it. Restore it, then log in again to use monitors that are
+  connected to its ports.
+- **To sleep, the GPU needs NVIDIA's fine-grained power management**: a GTX 16, RTX 20
+  or newer, with a driver that has it turned on. `hidedgpu hide` tells you whether the
+  GPU went to sleep.
+- **Not supported:** computers where the NVIDIA GPU is the only or primary one, several
+  NVIDIA GPUs, the nouveau driver, and systems without systemd. `install.sh` does not
+  work where `/usr` is read-only, as on Fedora Silverblue.
 
-Of `hide --remove`:
+## If something goes wrong
 
-- **Driver 580.119 or later** is needed if `nvidia_drm` is loaded, as it is on nearly
-  every desktop. Older versions (580.95 and before) never release the GPU while that
-  module is loaded. hidedgpu detects this and refuses.
-- **Every program that uses the GPU must be closed**, even one that only loaded
-  NVIDIA's Vulkan driver to list GPUs, as many GTK 4 programs do.
-- **Power saving depends on the laptop.** With no driver attached, only the PCIe port
-  can switch the card off. hidedgpu reports whether it did. If it did not, the card
-  may use *more* power than before, so restore it.
-- It is refused when a monitor is connected to the NVIDIA GPU, sound plays through it,
-  or a USB device hangs on its USB-C port.
-- Some firmware brings the GPU back after suspend or on a charger change. The status
-  then says "available".
+| Message | Exit code | Meaning |
+|---|---|---|
+| These programs are using the GPU | 6 | Nothing was changed. Close them, or use `--force` |
+| Nothing was changed | 2 | It cannot be hidden. The message says why |
+| The GPU is still available | 3 | Hiding did not work and was undone |
+| Anything else | 4, 5 | Run `hidedgpu restore` again. That is always safe |
 
-Of both:
-
-- They are refused when the NVIDIA GPU is the primary GPU or there is no other GPU.
-- They do not survive a reboot.
-- nouveau and the NVK driver are not supported.
-- `install.sh` does not work on image-based systems such as Fedora Silverblue, where
-  `/usr` is read-only.
+A reboot always makes the GPU available again. `journalctl -t hidedgpu` shows what was
+done. When you [report a problem][issues], please include that and the output of
+`hidedgpu check`.
 
 ## Uninstall
+
+Run this in the folder that you installed from. It restores the GPU first if needed.
 
 ```sh
 sudo ./uninstall.sh
 ```
 
-This restores the GPU first if it is hidden, and lists the optional files you may
-have added yourself.
+## More
 
-## Development
+- [How it works](docs/how-it-works.md), and why simpler ways do not
+- [Taking the GPU off the PCI bus](docs/remove.md) with `hide --remove`, for GPUs that
+  cannot sleep while the desktop has them open
+- [How it is tested](docs/testing.md)
 
-```sh
-cargo test                            # needs no root and no NVIDIA GPU
-cargo build --no-default-features     # without the temporary tray icon
-```
+MIT licensed. Not affiliated with NVIDIA.
 
-`hidedgpu-helper` is the only part that runs as root. It uses only the standard
-library and `libc`, and accepts nothing but a verb, two fixed options and a PCI
-address.
-
-[nvpci]: https://github.com/NVIDIA/open-gpu-kernel-modules/blob/620.85.02/kernel-open/nvidia/nv-pci.c
-[pcic]: https://github.com/torvalds/linux/blob/master/drivers/pci/pci.c
+[issues]: https://github.com/harinathmamidala/hide-nvidia-gpu/issues
