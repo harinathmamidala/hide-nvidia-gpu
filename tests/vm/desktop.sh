@@ -6,16 +6,20 @@ phase() { guest "bash vm/desktop-test.sh $desktop $(printf '%q ' "$@")" || bad=1
 
 # Uses the applet with the mouse, as a person would.
 use_plasma_applet() {
-    screen click 1101 768; sleep 3
+    # Opening it again clears the last message, which moves the button.
+    reopen() { screen key esc; sleep 2; screen click 1101 768; sleep 3; }
+    reopen
     shot popup-available
     phase demo-start
     screen click "$1" "$2"; sleep 4
     shot popup-in-use
     phase expect available 'the applet does not hide a GPU that is in use'
     phase demo-stop
+    reopen
     screen click "$1" "$2"; sleep 14
     shot popup-hidden
     phase expect hidden 'clicking "Hide GPU" hides it'
+    reopen
     screen click "$1" "$2"; sleep 5
     shot popup-restored
     phase expect available 'clicking "Restore GPU" restores it'
@@ -54,7 +58,7 @@ test_desktop() {
     sleep 4
     shot available
     case $distro-$desktop in
-    arch-kde) use_plasma_applet 1000 700 ;;
+    arch-kde) use_plasma_applet 885 418 ;;
     arch-gnome) use_gnome_toggle 978 230 ;;
     esac
     phase tray-start

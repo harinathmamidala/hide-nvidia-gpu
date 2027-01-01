@@ -74,47 +74,53 @@ PlasmoidItem {
         onCountChanged: root.refresh()
     }
 
-    fullRepresentation: ColumnLayout {
+    fullRepresentation: Item {
         Layout.minimumWidth: Kirigami.Units.gridUnit * 18
-        Layout.minimumHeight: implicitHeight
-        spacing: Kirigami.Units.largeSpacing
+        Layout.minimumHeight: column.implicitHeight + 2 * column.anchors.margins
 
-        Kirigami.Heading {
-            Layout.fillWidth: true
-            level: 3
-            text: root.gpu.text
-            wrapMode: Text.Wrap
-        }
-        PlasmaComponents.Label {
-            Layout.fillWidth: true
-            text: root.gpu.detail
-            wrapMode: Text.Wrap
-        }
-        PlasmaComponents.Label {
-            Layout.fillWidth: true
-            visible: text.length > 0
-            text: root.message
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-        }
-        RowLayout {
-            PlasmaComponents.Button {
-                enabled: !root.busy
-                text: root.gpu["class"] === "available" ? i18n("Hide GPU") : i18n("Restore GPU")
-                onClicked: root.start(root.gpu["class"] === "available" ? "hide" : "restore")
+        ColumnLayout {
+            id: column
+            anchors.fill: parent
+            anchors.margins: Kirigami.Units.largeSpacing
+            spacing: Kirigami.Units.largeSpacing
+
+            Kirigami.Heading {
+                Layout.fillWidth: true
+                level: 3
+                text: root.gpu.text
+                wrapMode: Text.Wrap
             }
-            PlasmaComponents.Button {
-                visible: root.inUse
-                text: i18n("Hide Anyway")
-                onClicked: root.start("hide --force")
+            PlasmaComponents.Label {
+                Layout.fillWidth: true
+                text: root.gpu.detail
+                wrapMode: Text.Wrap
             }
-            PlasmaComponents.BusyIndicator {
-                visible: root.busy
-                running: root.busy
+            PlasmaComponents.Label {
+                Layout.fillWidth: true
+                visible: text.length > 0
+                text: root.message
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
             }
-        }
-        Item {
-            Layout.fillHeight: true
+            RowLayout {
+                PlasmaComponents.Button {
+                    enabled: !root.busy
+                    text: root.gpu["class"] === "available" ? i18n("Hide GPU") : i18n("Restore GPU")
+                    onClicked: root.start(root.gpu["class"] === "available" ? "hide" : "restore")
+                }
+                PlasmaComponents.Button {
+                    visible: root.inUse
+                    text: i18n("Hide Anyway")
+                    onClicked: root.start("hide --force")
+                }
+                PlasmaComponents.BusyIndicator {
+                    visible: root.busy
+                    running: root.busy
+                }
+            }
+            Item {
+                Layout.fillHeight: true
+            }
         }
     }
 }
